@@ -48,6 +48,22 @@ const DEFAULT_SETTINGS: ImageUploaderSettings = {
   enableResize: false,
 };
 
+function mimeTypeFromFilename(filename: string): string {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  const map: Record<string, string> = {
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    svg: 'image/svg+xml',
+    bmp: 'image/bmp',
+    tiff: 'image/tiff',
+    tif: 'image/tiff',
+  };
+  return map[ext ?? ''] ?? 'image/png';
+}
+
 interface pasteFunction {
   (this: HTMLElement, event: ClipboardEvent): void;
 }
@@ -88,8 +104,8 @@ export default class ImageUploader extends Plugin {
       const pastePlaceText = `![uploading...](${randomString})\n`
       editor.replaceSelection(pastePlaceText)
 
-      // resize the image
-      if (this.settings.enableResize) {
+      // resize the image, but skip animated formats.
+      if (this.settings.enableResize && file.type !== 'image/gif' && file.type !== 'image/webp') {
         const maxWidth = this.settings.maxWidth
         const compressedFile = await new Promise((resolve, reject) => {
           new Compressor(file, {
@@ -183,7 +199,7 @@ export default class ImageUploader extends Plugin {
       for (const targetImage of targetImages) {
         const data = await this.app.vault.adapter.readBinary(normalizePath(targetImage.path));
         const blob = new Blob([data]);
-        const file = new File([blob], targetImage.name, { type: 'image/png' });
+        const file = new File([blob], targetImage.name, { type: mimeTypeFromFilename(targetImage.name) });
 
         this.uploadImage(file).then(url => {
           const imgMarkdownText = `![](${url})`
